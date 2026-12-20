@@ -291,6 +291,16 @@ function fitToLines(el, scale) {
   el.style.width = `${Math.ceil(width / scale) + 1}px`
 }
 
+// The arrow keys' glide from one story beat to the next: this long, plus
+// so much per window height it goes and per tile that flips in, up to the
+// most.
+// (Paced by the scroll it covers and the tiles that flip in on the way.)
+const GLIDE_BASE_MS = 500
+const GLIDE_PER_SCREEN_MS = 350
+const GLIDE_PER_TILE_MS = 35
+const GLIDE_MAX_MS = 6000
+const GLIDE_RAMP = 0.15 // of the glide easing in, and out
+
 // Story off: the zoom it's scrolled at, between the story's close and far
 // views, and how far down the window the tiles flip in.
 const FREE_ZOOM = 0.55
@@ -1636,6 +1646,7 @@ function useScrollTimeline({
     const stopCaptions = [...sticky.querySelectorAll('.source-captions.run-stop')]
     const endCaptions = sticky.querySelector('.end-captions')
     const futureMoment = sticky.querySelector('.future-moment')
+    const scrollHint = document.querySelector('.scroll-hint')
     const lineupOthers = chart.querySelector('.lineup-others')
     const lineupLabels = sticky.querySelector('.lineup-labels')
     const lineupTitle = lineupLabels?.querySelector('.lineup-title')
@@ -1989,9 +2000,14 @@ function useScrollTimeline({
       const row = layout.rows[k]
       const f = Math.max(0, Math.min(1, (front - row.first) / row.len))
       const half = halfNear(k) + (halfNear(Math.min(layout.rows.length - 1, k + 1)) - halfNear(k)) * f
-      const span = rowSpan[k]
+      // The zoom that fits a row's height in the window (only rows with
+      // projected years, which grow tall). It eases in over the row before,
+      // as the width does, rather than snapping as the front reaches it.
       const H = window.innerHeight
-      return Math.min((W / 2 - FIT_MARGIN) / (half * k0), span ? (H / 2 - FIT_MARGIN) / (span * k0) : Infinity)
+      const fitHeight = (r) => (rowSpan[r] ? (H / 2 - FIT_MARGIN) / (rowSpan[r] * k0) : HOLD_ZOOM)
+      const next = Math.min(layout.rows.length - 1, k + 1)
+      const tall = fitHeight(k) + (fitHeight(next) - fitHeight(k)) * f
+      return Math.min((W / 2 - FIT_MARGIN) / (half * k0), tall)
     }
 
     // The projected years' frame: everything from the last measured year's
@@ -2016,6 +2032,12 @@ function useScrollTimeline({
     let lastScrollY = window.scrollY
     let lastNewest = 0 // the newest year in, as last drawn (either mode)
     let probing = false // while finding the story's scroll for a year (no sound, no speed-ahead)
+    // While finding the story's beats: the scroll looked at, and where
+    // pinning starts. (Nothing is laid out or measured, for speed: only the
+    // story's state is wanted.)
+    let probeY = null
+    let probePinAt = null
+    let probeW = null
 
     // The floating key: the newest year in, its temperature and CO₂.
     const drawKey = (newest, wide) => {
@@ -2118,8 +2140,11 @@ function useScrollTimeline({
       const scale = scaleRef.current
       const H = window.innerHeight
       const k0 = layout.scale * scale
-      const scrollY = window.scrollY
-      const pinAt = track.getBoundingClientRect().top + scrollY // scroll where pinning starts
+      // (While probing, the scroll being looked at, without scrolling there.)
+      const scrollY = probing && probeY != null ? probeY : window.scrollY
+      // The scroll where pinning starts (the same throughout a probe).
+      const pinAt = probing && probePinAt != null ? probePinAt : track.getBoundingClientRect().top + window.scrollY
+      if (probing) probePinAt = pinAt
       const revealLineAt = REVEAL_LINE * H
       if (storyOffRef.current) {
         updateFree({ scale, H, k0, scrollY, pinAt })
@@ -2135,7 +2160,8 @@ function useScrollTimeline({
       const now = performance.now()
       const target = scrollY > 0 ? 1 : 0
       // (Frames are at most 50 ms apart, so a long idle gap can't skip it.)
-      const step = reduceMotion.matches ? 1 : Math.min(50, now - introMoveTime) / INTRO_MOVE_MS
+      // (Instant while probing: it's the scroll's state being looked at.)
+      const step = reduceMotion.matches || probing ? 1 : Math.min(50, now - introMoveTime) / INTRO_MOVE_MS
       introMoveTime = now
       introMove = target > introMove ? Math.min(target, introMove + step) : Math.max(target, introMove - step)
       const moveEased = introMove * introMove * (3 - 2 * introMove)
@@ -2299,7 +2325,10 @@ function useScrollTimeline({
         Z = zoomed
         S0 = revealLineAt - yAnchor * k0 * Z - (Math.min(y, E) - B)
       }
-      const W = document.documentElement.clientWidth
+      // (While probing, the width as it was: reading it would lay the page out
+      // in the state being probed, setting off its transitions.)
+      const W = probing && probeW != null ? probeW : document.documentElement.clientWidth
+      if (probing) probeW = W
       let shiftX = 0
 
       // End overview: zoom out to the whole timeline while the rows re-flow.
@@ -2404,9 +2433,9 @@ function useScrollTimeline({
         const during = futureLineU >= 0 && momentU < 1
         const fade = during ? Math.max(0, Math.min(1, momentU / FUTURE_MOMENT_EASE, (1 - momentU) / FUTURE_MOMENT_EASE)) : 0
         const ease = fade * fade * (3 - 2 * fade)
-        // The words come in once the timeline has mostly faded, and go
-        // before it comes back.
-        futureMoment.classList.toggle('is-shown', ease > 0.92)
+        // The words come in once the timeline has faded right out (on a
+        // blank page), and go before it comes back.
+        futureMoment.classList.toggle('is-shown', ease >= 1)
         // The key and sound button step aside too.
         document.body.classList.toggle('is-future-moment', ease > 0.5)
         futureMoment.classList.toggle('show-second', during && momentU >= FUTURE_MOMENT_SECOND_AT)
@@ -2420,7 +2449,7 @@ function useScrollTimeline({
         // Centred across the window, unless that runs into the key (narrow
         // windows): then between the left edge and the key.
         const fit = (across) => Math.min(HOLD_ZOOM, across / ((maxX - minX) * k0), avail / ((maxY - minY) * k0))
-        const keyLeft = panel.getBoundingClientRect().left
+        const keyLeft = probing ? W : panel.getBoundingClientRect().left
         let right = W - FIT_MARGIN
         if (W / 2 + ((maxX - minX) * k0 * fit(W - 2 * FIT_MARGIN)) / 2 > keyLeft - FIT_MARGIN) right = keyLeft - FIT_MARGIN
         const Zf = fit(right - FIT_MARGIN)
@@ -2466,13 +2495,15 @@ function useScrollTimeline({
       if (lineupLabels) {
         lineupLabels.style.opacity = String(othersM)
         lineupLabels.style.visibility = othersM > 0 ? 'visible' : 'hidden'
-        if (othersM > 0) {
+        if (othersM > 0 && !probing) {
           const stickyTopNow = sticky.getBoundingClientRect().top
           const toX = (cx) => W / 2 + shiftX + (cx - layout.centerX) * k0 * Z
           const toY = (cy) => S0 + cy * k0 * Z
           const rowsLeft = toX(lineup.minX)
           // Half a tile across on screen: where the values' markers sit in from the rows' ends.
           lineupLabels.style.setProperty('--tile-half', `${(SLAT_WIDTH / 2) * k0 * Z / scale}px`)
+          // (The page's zoom, so its lines can stay 1.5 screen px, as the final view's.)
+          lineupLabels.style.setProperty('--page-zoom', String(scale))
           lineup.rows.forEach((row, r) => {
             const el = lineupRowLabels[r]
             el.style.left = `${(rowsLeft - LINEUP_LABEL_GAP) / scale}px`
@@ -2531,22 +2562,28 @@ function useScrollTimeline({
       S0 -= Math.max(0, y - F)
 
       sticky.style.height = `${H / scale}px`
-      track.style.height = `${(H + Math.max(0, F - pinAt) + notePause + holdSpanTotal) / scale}px`
-      // Hold the chart fixed to the window for the whole track rather than
-      // letting the page scroll it and moving it back a frame later (which
-      // flickers near the top). Past the track's end it scrolls off normally.
-      const fixed = scrollY < pinAt + track.offsetHeight * scale - H
-      sticky.style.position = fixed ? 'fixed' : ''
-      sticky.style.top = fixed ? '0' : ''
-      sticky.style.width = fixed ? `${track.offsetWidth}px` : ''
-      const stickyTop = sticky.getBoundingClientRect().top
+      // (Probing a scroll without going there leaves the page's layout
+      // alone: it's the same throughout.)
+      if (probeY == null) {
+        track.style.height = `${(H + Math.max(0, F - pinAt) + notePause + holdSpanTotal) / scale}px`
+        // Hold the chart fixed to the window for the whole track rather than
+        // letting the page scroll it and moving it back a frame later (which
+        // flickers near the top). Past the track's end it scrolls off normally.
+        const fixed = scrollY < pinAt + track.offsetHeight * scale - H
+        sticky.style.position = fixed ? 'fixed' : ''
+        sticky.style.top = fixed ? '0' : ''
+        sticky.style.width = fixed ? `${track.offsetWidth}px` : ''
+        // The floating hint goes once the story's done (the sources).
+        scrollHint?.classList.toggle('is-away', !fixed)
+      }
+      const stickyTop = probing ? 0 : sticky.getBoundingClientRect().top
       const release = Math.min(1, Math.max(0, (scrollY - N - notePause) / (INTRO_RELEASE * H)))
       const liftNow = lift * moveEased * (1 - release * release * (3 - 2 * release))
       chart.style.transform = `translate(${shiftX / k0}px, ${(S0 - liftNow - stickyTop) / k0}px) scale(${Z})`
       // One screen caption px in chart units at the current zoom, so text in
       // the chart can match the captions' size.
       chart.style.setProperty('--caption-px', String(1 / (layout.scale * Z)))
-      if (morph > 0) {
+      if (morph > 0 && !probing) {
         const scrolledOn = Math.max(0, y - F)
         const legendY = overviewTop - OVERVIEW_LEGEND_GAP - overviewLegend.offsetHeight * scale - scrolledOn
         overviewLegend.style.top = `${(legendY - stickyTop) / scale}px`
@@ -2595,7 +2632,7 @@ function useScrollTimeline({
         const on = endU >= 0 && endU < 1
         const line = on ? Math.floor((endU - HOLD_LINE_LEAD) / ((1 - HOLD_LINE_LEAD) / endLines.length)) : -1
         endCaptions.querySelectorAll('.story-caption').forEach((p, j) => p.classList.toggle('is-shown', j === line))
-        if (on) {
+        if (on && !probing) {
           const bottom = faces[count - 1].getBoundingClientRect().bottom
           endCaptions.style.top = `${(bottom - stickyTop) / scale}px`
           // Centred, unless that runs under the key: then from the window's
@@ -2631,7 +2668,7 @@ function useScrollTimeline({
             ? stopLineAt(stop, zoomRun.stopU).line
             : -1
           el.querySelectorAll('.story-caption').forEach((p, j) => p.classList.toggle('is-shown', j === line))
-          if (on) {
+          if (on && !probing) {
             // Wrapping to fit the window on the right; left of the slat
             // (right-aligned) if there's too little room there.
             // In a straight row it goes ahead of the wave, where the row is
@@ -2686,7 +2723,9 @@ function useScrollTimeline({
         const u = (holdU - lead) / (1 - lead - trail)
         const line = on && u >= 0 && u < 1 && hold.lines.length ? Math.floor((u - HOLD_LINE_LEAD) / ((1 - HOLD_LINE_LEAD) / hold.lines.length)) : -1
         el.querySelectorAll('.story-caption').forEach((p, j) => p.classList.toggle('is-shown', j === line))
-        if (on && hold.left) {
+        if (probing) {
+          // (Placed once it's done.)
+        } else if (on && hold.left) {
           // Left of the slat, centred on it.
           const box = faces[hold.index].getBoundingClientRect()
           // The box is wider than its wrapped lines; line up the longest
@@ -2746,7 +2785,7 @@ function useScrollTimeline({
         chart.classList.toggle('show-co2', phase === 'pause' && pauseU >= CO2_AT && pauseU < CAPTION_2_AT)
         chart.classList.toggle('hide-zero-ring', !(phase === 'pause' && pauseU < CO2_AT))
         // Just under the zero year's own label.
-        const noteBottom = zeroNote ? zeroNote.getBoundingClientRect().bottom : S0
+        const noteBottom = zeroNote && !probing ? zeroNote.getBoundingClientRect().bottom : S0
         captions.style.top = `${(noteBottom - stickyTop) / scale}px`
       }
 
@@ -2777,6 +2816,7 @@ function useScrollTimeline({
         if (applied[i] >= 0 && applied[i] < NOTE_AT && t >= NOTE_AT) landed.push(notePositions[i])
         if (applied[i] >= NOTE_AT && t < NOTE_AT) lifted.unshift(notePositions[i])
         applied[i] = t
+        if (probing) continue // (drawn properly once it's done)
         const face = faces[i]
         // While the page speeds ahead by itself, slats fade in through the
         // start of their flip instead of appearing edge-on: at the run's slow
@@ -2800,13 +2840,13 @@ function useScrollTimeline({
       panel.classList.toggle('is-visible', !noteHeld && morph < OVERVIEW_KEY_HIDE_AT && !stageOn)
 
       // Scrolling on past the end of the story speeds the page ahead.
-      if (!probing && !skipping && skip && lastScrollY < skip.from && scrollY >= skip.from && scrollY < skip.to) {
+      if (!probing && !gliding && !skipping && skip && lastScrollY < skip.from && scrollY >= skip.from && scrollY < skip.to) {
         startSkip(scrollY, skip.zoomed, skip.to)
       }
       lastScrollY = scrollY
 
       // Keep drawing while the intro move is under way.
-      if (introMove !== target) frame = requestAnimationFrame(update)
+      if (introMove !== target && !probing) frame = requestAnimationFrame(update)
     }
 
     // Scroll the page by itself in two parts: a quick zoom out (`from` to
@@ -2866,13 +2906,206 @@ function useScrollTimeline({
       lastWheel = { at: now }
       gesture.total += Math.abs(event.deltaY)
       if (skipping && gesture.startedAt - skipStartedAt > SKIP_GRACE_MS && gesture.total > SKIP_ABORT_PX) endSkip()
+      if (gliding) endGlide()
     }
+    // Story beats for the arrow keys: the scroll where each caption, note
+    // or scene first shows. Found by running the story through (as for the
+    // story toggle: no sound, no speed-ahead, nothing painted in between),
+    // the first time they're needed and again after a resize.
+    let beats = null
+    let tilesAt = null // the newest year in at each BEAT_STEP of scroll (for the glide's pace)
+    const storyState = () => {
+      // What's showing, as a list of tokens.
+      return [
+        ...[...introNotes, ...sticky.querySelectorAll('.story-caption')].flatMap((p, j) => (p.classList.contains('is-shown') ? [`c${j}`] : [])),
+        ...(captions?.className.match(/show-\S+/g) ?? []),
+        ...(chart.className.match(/show-(?!intro-reference)[\w-]+/g) ?? []),
+        ...(futureMoment?.classList.contains('is-shown') ? [`moment${futureMoment.classList.contains('show-second') ? 2 : 1}`] : []),
+        ...(lineupLabels?.style.opacity === '1' ? ['lineup'] : []),
+        ...(overviewLegend.style.opacity === '1' ? ['overview'] : []),
+      ].join(' ')
+    }
+    // A beat is where something new shows (not just where something goes).
+    const isNew = (state, prev) => {
+      const had = new Set(prev.split(' '))
+      return state !== prev && state.split(' ').some((t) => t && !had.has(t))
+    }
+    // The scan runs in slices in the background once the page has loaded
+    // (each restoring the page before it's drawn, so nothing shows), or all
+    // at once if a key is pressed before it's done.
+    let scan = null // { y, prev, found, max } while under way
+    const BEAT_STEP = 24 // px of scroll between looks
+    const BEAT_MIN_GAP = 0.3 // window heights: beats closer than this are one
+    const scanBeats = (budgetMs) => {
+      if (beats) return
+      const t0 = performance.now()
+      // (No transitions meanwhile: a layout read part-way would otherwise set
+      // them off toward a probed state, and they'd play out on screen.)
+      document.documentElement.classList.add('is-probing')
+      const keepIntro = [introMove, introMoveTime]
+      const keepLastY = lastScrollY
+      const at = (y) => {
+        probeY = y
+        update()
+        return storyState()
+      }
+      probing = true
+      probePinAt = null
+      probeW = null
+      if (!scan) {
+        const max = document.documentElement.scrollHeight - window.innerHeight
+        scan = { y: BEAT_STEP, prev: at(0), found: [0], tiles: [lastNewest], max }
+      }
+      const { found, max } = scan
+      while (scan.y <= max && performance.now() - t0 < budgetMs) {
+        const y = scan.y
+        const state = at(y)
+        scan.tiles.push(lastNewest)
+        if (isNew(state, scan.prev)) {
+          // Narrowed down to the pixel where it changes.
+          let [lo, hi] = [y - BEAT_STEP, y]
+          while (hi - lo > 1) {
+            const mid = Math.floor((lo + hi) / 2)
+            if (at(mid) === state) hi = mid
+            else lo = mid
+          }
+          // (Two close together, as the line into the projections' moment and
+          // the moment: the later. The top, the title, is always one, however
+          // soon after it the first note shows.)
+          if (found.length === 1 || hi - found.at(-1) > window.innerHeight * BEAT_MIN_GAP) found.push(hi)
+          else found[found.length - 1] = hi
+        }
+        scan.prev = state
+        scan.y += BEAT_STEP
+      }
+      if (scan.y > max) {
+        found.push(max)
+        beats = found
+        tilesAt = scan.tiles
+        scan = null
+      }
+      probeY = null
+      probePinAt = null
+      probeW = null
+      lastScrollY = keepLastY
+      probing = false
+      ;[introMove, introMoveTime] = keepIntro
+      applied.fill(-1)
+      update()
+      // Its styles worked out as they were, before transitions are back on.
+      void document.documentElement.offsetHeight
+      document.documentElement.classList.remove('is-probing')
+    }
+    let scanTimer = 0
+    const scanLater = (delay = 30) => {
+      clearTimeout(scanTimer)
+      scanTimer = setTimeout(() => {
+        if (storyOffRef.current || beats) return
+        // (Not while the page is moving: it waits for a still moment.)
+        if (skipping || gliding) return scanLater(400)
+        scanBeats(12)
+        if (!beats) scanLater()
+      }, delay)
+    }
+    const resetBeats = () => {
+      beats = null
+      scan = null
+      scanLater(800)
+    }
+
+    // Gliding the page to a beat, eased, longer the further it goes; your
+    // own scrolling, a click or a tap stops it.
+    let gliding = 0
+    let glideTo = null
+    const endGlide = () => {
+      cancelAnimationFrame(gliding)
+      clearTimeout(scanTimer)
+      gliding = 0
+      glideTo = null
+    }
+    // Its pace: so much time per window height of scroll, and so much per
+    // tile that flips in on the way, so where the tiles lay out they come
+    // at a steady rate rather than all in a rush.
+    const glide = (to) => {
+      endGlide()
+      const from = window.scrollY
+      const H = window.innerHeight
+      // The time it takes to each point on the way (ys, at), from `from`.
+      const ys = [from]
+      const at = [0]
+      const tileAt = (y) => {
+        if (!tilesAt) return 0
+        const k = Math.max(0, Math.min(tilesAt.length - 1, y / BEAT_STEP))
+        const k0 = Math.floor(k)
+        const k1 = Math.min(tilesAt.length - 1, k0 + 1)
+        return tilesAt[k0] + (tilesAt[k1] - tilesAt[k0]) * (k - k0)
+      }
+      const dir = Math.sign(to - from)
+      for (let y = from; dir * (to - y) > 0; ) {
+        const next = dir > 0 ? Math.min(to, (Math.floor(y / BEAT_STEP) + 1) * BEAT_STEP) : Math.max(to, (Math.ceil(y / BEAT_STEP) - 1) * BEAT_STEP)
+        const cost = (Math.abs(next - y) / H) * GLIDE_PER_SCREEN_MS + Math.abs(tileAt(next) - tileAt(y)) * GLIDE_PER_TILE_MS
+        ys.push(next)
+        at.push(at.at(-1) + cost)
+        y = next
+      }
+      if (ys.length < 2) return
+      const total = at.at(-1)
+      // (A tiny one, as from the title to the first note, is quick.)
+      const base = GLIDE_BASE_MS * Math.min(1, Math.abs(to - from) / H / 0.3)
+      const ms = reduceMotion.matches ? 1 : Math.min(GLIDE_MAX_MS, base + total)
+      // Easing in and out over its first and last GLIDE_RAMP, steady between.
+      const r = GLIDE_RAMP
+      const ease = (u) => (u < r ? (u * u) / (2 * r * (1 - r)) : u > 1 - r ? 1 - ((1 - u) * (1 - u)) / (2 * r * (1 - r)) : (u - r / 2) / (1 - r))
+      const start = performance.now()
+      glideTo = to
+      let j = 0
+      const step = (now) => {
+        const u = Math.min(1, (now - start) / ms)
+        const t = ease(u) * total
+        while (j < at.length - 2 && at[j + 1] < t) j++
+        const span = at[j + 1] - at[j]
+        const y = span > 0 ? ys[j] + (ys[j + 1] - ys[j]) * Math.min(1, (t - at[j]) / span) : ys[j + 1] ?? to
+        window.scrollTo(0, u < 1 ? y : to)
+        if (u < 1) gliding = requestAnimationFrame(step)
+        else endGlide()
+      }
+      gliding = requestAnimationFrame(step)
+    }
+    const stepStory = (dir) => {
+      // Mid-run (the speed-ahead or a glide), another press the same way
+      // waits for it to land (it doesn't add up to two ahead); the other way
+      // turns it back.
+      if (skipping && dir > 0) return
+      if (skipping) endSkip()
+      if (!beats) scanBeats(Infinity)
+      const here = window.scrollY
+      if (gliding && Math.sign(glideTo - here) === dir) return
+      const to = dir > 0 ? beats.find((b) => b > here + 0.5) : beats.findLast((b) => b < here - 0.5)
+      if (to == null) return
+      // On into the long stretch the story already runs by itself (after
+      // "many, many years"): that same run, with its own pace and easing.
+      if (dir > 0 && skip && here < skip.zoomed && Math.abs(to - skip.to) < window.innerHeight * BEAT_MIN_GAP) {
+        endGlide()
+        startSkip(here, skip.zoomed, skip.to)
+        return
+      }
+      glide(to)
+    }
+
     const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
     const onKey = (event) => {
       if (skipping && SCROLL_KEYS.has(event.key)) endSkip()
+      if (gliding && SCROLL_KEYS.has(event.key)) endGlide()
+      if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !storyOffRef.current) {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+        if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]')) return
+        event.preventDefault()
+        stepStory(event.key === 'ArrowRight' ? 1 : -1)
+      }
     }
     const onGrab = () => {
       if (skipping) endSkip()
+      if (gliding) endGlide()
     }
 
     const schedule = () => {
@@ -2885,10 +3118,13 @@ function useScrollTimeline({
     modeRef.current = {
       setStoryOff(off) {
         if (skipping) endSkip()
+        if (gliding) endGlide()
+        resetBeats()
         const target = lastNewest
         storyOffRef.current = off
         applied.fill(-1)
         document.body.classList.toggle('is-story-off', off)
+        document.documentElement.classList.add('is-probing')
         probing = true
         update() // (the track's new length)
         let to
@@ -2910,6 +3146,8 @@ function useScrollTimeline({
         probing = false
         applied.fill(-1)
         update()
+        void document.documentElement.offsetHeight
+        document.documentElement.classList.remove('is-probing')
       },
     }
     document.body.classList.toggle('is-story-off', !!storyOffRef.current)
@@ -2917,6 +3155,9 @@ function useScrollTimeline({
     update()
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule)
+    const onResize = () => resetBeats()
+    scanLater(1500)
+    window.addEventListener('resize', onResize)
     window.addEventListener('wheel', onWheel, { passive: true })
     window.addEventListener('keydown', onKey)
     window.addEventListener('touchstart', onGrab, { passive: true })
@@ -2933,6 +3174,9 @@ function useScrollTimeline({
       window.removeEventListener('resize', schedule)
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onResize)
+      cancelAnimationFrame(gliding)
+      clearTimeout(scanTimer)
       window.removeEventListener('touchstart', onGrab)
       window.removeEventListener('mousedown', onGrab)
       reduceMotion.removeEventListener('change', onMotionPreferenceChange)
@@ -3247,6 +3491,9 @@ export default function ClimateCascade({ measured, scenarios, defaultScenario, p
       <Key data={data} layout={layout} panelRef={panelRef} />
       <SoundToggle />
       <StoryToggle on={storyOn} onToggle={toggleStory} />
+      {/* How to move through the story, floating at the bottom of the window
+          (outside the zoomed page, so it stays one size). */}
+      {createPortal(<p className="scroll-hint">Scroll or use ← → to step through the story</p>, document.body)}
     </div>
   )
 }

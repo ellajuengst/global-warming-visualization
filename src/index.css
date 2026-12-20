@@ -1,0 +1,19 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Asta Sans', system-ui, sans-serif;
+  background: #f9f8f3;
+  -webkit-font-smoothing: antialiased;
+}
+
+p,
+h1,
+h2,
+hr {
+  margin: 0;
+}

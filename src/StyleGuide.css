@@ -1,0 +1,336 @@
+/* Style guide page (style.html). Layout only: the specimens use App.css. */
+
+.sg {
+  --unit: 1; /* chart-scaled sizes shown at 1× */
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 72px 48px 120px;
+  color: var(--ink);
+}
+
+.sg-header {
+  padding-bottom: 40px;
+  border-bottom: 1px solid var(--rule);
+}
+.sg-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.sg-h1 {
+  margin-top: 10px;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.sg-lede {
+  margin-top: 14px;
+  max-width: 640px;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.sg-section {
+  padding: 48px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.sg-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.sg-h2 {
+  flex-shrink: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.sg-source {
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.sg-text {
+  max-width: 680px;
+  margin-bottom: 24px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+
+/* Small meta text, shared by swatches, stops and type rows. */
+.sg-swatch-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.sg-swatch-value {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--ink-muted);
+}
+.sg-swatch-use {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+/* Typeface */
+.sg-typeface {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 32px;
+  align-items: center;
+}
+.sg-typeface-sample {
+  font-size: 64px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.sg-weights {
+  display: grid;
+  gap: 8px;
+  font-size: 20px;
+}
+.sg-weight-num {
+  display: inline-block;
+  width: 44px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Colour swatches */
+.sg-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 24px 20px;
+}
+.sg-swatch {
+  display: grid;
+  gap: 3px;
+}
+.sg-swatch-chip {
+  height: 72px;
+  margin-bottom: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+/* Temperature scale */
+.sg-gradient {
+  max-width: 720px;
+}
+.sg-gradient-bar {
+  height: 24px;
+  border-radius: 4px;
+}
+.sg-gradient-ticks {
+  position: relative;
+  height: 22px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.sg-gradient-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.sg-gradient-ticks span:first-child {
+  transform: none;
+}
+.sg-gradient-ticks span:last-child {
+  transform: translateX(-100%);
+}
+.sg-stops {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 16px;
+  max-width: 840px;
+  margin-top: 24px;
+}
+.sg-stop {
+  display: grid;
+  gap: 3px;
+}
+.sg-stop.is-zero .sg-swatch-use {
+  font-weight: 600;
+  color: var(--ink);
+}
+.sg-stop-chip {
+  height: 40px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+}
+
+/* CO₂ slats */
+.sg-slats {
+  display: flex;
+  align-items: center;
+  gap: 48px;
+  min-height: 200px;
+}
+.sg-slat {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.sg-slat figcaption {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+/* Type scale: each specimen is its real class, pulled out of the chart's
+   positioning and scroll states. */
+.sg-type {
+  display: grid;
+}
+.sg-type-row {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 32px;
+  align-items: center;
+  padding: 18px 0;
+  border-top: 1px solid var(--rule);
+}
+.sg-type-row:first-child {
+  border-top: 0;
+}
+.sg-type-meta {
+  display: grid;
+  gap: 2px;
+}
+.sg-type-sample {
+  min-width: 0;
+}
+.sg .sg-specimen {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 1;
+  transform: none;
+  white-space: normal;
+}
+.sg .sg-specimen.credits-heading {
+  display: inline-flex;
+}
+.sg .sg-specimen.sound-toggle {
+  display: grid;
+}
+.sg .sg-specimen.credits-item {
+  font-size: var(--text-md);
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* Components */
+.sg-components {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
+  align-items: flex-end;
+}
+.sg-component {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.sg .sg-specimen-panel {
+  position: static;
+}
+
+.sg-intro-demo {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 24px 0 0 54px;
+}
+.sg-vscale {
+  position: relative;
+  width: 13px;
+  height: 140px;
+}
+.sg-vscale-bar {
+  width: 100%;
+  height: 100%;
+}
+.sg-vscale span {
+  position: absolute;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+.sg-vscale small {
+  font-size: 0.8em;
+}
+.sg-intro-slat {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+}
+.sg-intro-slat > div {
+  width: 50px;
+  height: 140px;
+}
+
+.sg-band-demo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 24px;
+}
+.sg-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 110px;
+  transform: translateY(-50%);
+}
+.sg-band-slat {
+  position: relative;
+  width: 32px;
+  height: 72px;
+}
+
+/* Type scale sizes */
+.sg-sizes {
+  display: grid;
+}
+.sg-size-row {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 32px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.sg-size-row:first-child {
+  border-top: 0;
+}
+.sg-size-sample {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.sg-sound-demo {
+  display: flex;
+  gap: 16px;
+}

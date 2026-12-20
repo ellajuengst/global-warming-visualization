@@ -970,6 +970,33 @@ function OverviewLegend({ wide = false }) {
   )
 }
 
+// The scenarios' colour scale: from 0 to the side key's widest, +5 °C (the
+// rows run from about +1.4 to +4.7 °C), with 2 °C marked as on the rows.
+const LINEUP_KEY_RANGE = [0, TEMP_MAX_WIDE]
+const LINEUP_KEY_GRADIENT = gradientOver(...LINEUP_KEY_RANGE)
+
+function LineupLegend() {
+  const [lo, hi] = LINEUP_KEY_RANGE
+  const pos = (t) => (t - lo) / (hi - lo)
+  const marks = [lo, 2, hi]
+  return (
+    <div className="lineup-legend">
+      <div className="overview-legend-bar" style={{ background: LINEUP_KEY_GRADIENT }}>
+        {marks.map((t) => (
+          <i key={t} className="overview-legend-tick" style={{ left: `${pos(t) * 100}%`, borderColor: tempToColor(t) }} />
+        ))}
+      </div>
+      <div className="overview-legend-labels">
+        <span>0 °C</span>
+        <span className="overview-legend-zero" style={{ left: `${pos(2) * 100}%` }}>
+          +2 °C
+        </span>
+        <span>+{hi} °C</span>
+      </div>
+    </div>
+  )
+}
+
 /** The end overview's slats and row labels, drawn by useScrollTimeline. */
 function Overview({ data, lineup }) {
   return (
@@ -2473,18 +2500,19 @@ function useScrollTimeline({
       const othersM = stageOn ? stepOf(LINEUP_STEPS.othersIn) - stepOf(LINEUP_STEPS.othersOut) : 0
       chart.style.setProperty('--rest', String(rest))
       if (lineM > 0) {
+        // The rows themselves centred across the window, with room either
+        // side for the labels on their left: the labels' own width (widest,
+        // measured once they've laid out) and their gap.
+        if (!lineupLabelsW) lineupLabelsW = Math.max(0, ...lineupRowLabels.map((el) => el.offsetWidth))
         const labelSpace = Math.min(LINEUP_LABEL_SPACE, W * 0.28)
-        const across = W - 2 * FIT_MARGIN - labelSpace
+        const labelsW = lineupLabelsW ? lineupLabelsW * scale + LINEUP_LABEL_GAP : labelSpace
+        const across = W - 2 * FIT_MARGIN - 2 * labelsW
         const { minX, maxX, top, bottom } = lineup
         const Zl =
           LINEUP_SIZE *
           Math.min(HOLD_ZOOM, across / ((maxX - minX) * k0), (H - 2 * FIT_MARGIN - LINEUP_TITLE_SPACE) / ((bottom - top) * k0))
         const S0l = (H + LINEUP_TITLE_SPACE) / 2 - ((top + bottom) / 2) * k0 * Zl
-        // Rows and labels together centred across the window: the labels'
-        // own width (widest, measured once they've laid out) and their gap.
-        if (!lineupLabelsW) lineupLabelsW = Math.max(0, ...lineupRowLabels.map((el) => el.offsetWidth))
-        const labelsW = lineupLabelsW ? lineupLabelsW * scale + LINEUP_LABEL_GAP : labelSpace
-        const shiftL = labelsW / 2 - ((minX + maxX) / 2 - layout.centerX) * k0 * Zl
+        const shiftL = -((minX + maxX) / 2 - layout.centerX) * k0 * Zl
         Z += (Zl - Z) * lineM
         S0 += (S0l - S0) * lineM
         shiftX += (shiftL - shiftX) * lineM
@@ -2502,7 +2530,7 @@ function useScrollTimeline({
           const rowsLeft = toX(lineup.minX)
           // Half a tile across on screen: where the values' markers sit in from the rows' ends.
           lineupLabels.style.setProperty('--tile-half', `${(SLAT_WIDTH / 2) * k0 * Z / scale}px`)
-          // (The page's zoom, so its lines can stay 1.5 screen px, as the final view's.)
+          // (The page's zoom, so its lines can stay 1 screen px at any width.)
           lineupLabels.style.setProperty('--page-zoom', String(scale))
           lineup.rows.forEach((row, r) => {
             const el = lineupRowLabels[r]
@@ -2518,9 +2546,8 @@ function useScrollTimeline({
             end.style.left = `${toX(lineup.maxX) / scale}px`
             end.style.top = `${(toY(row.endBottom) - stickyTopNow) / scale}px`
           })
-          // Centred over the rows and their labels together.
-          const labelsW = lineupLabelsW ? lineupLabelsW * scale + LINEUP_LABEL_GAP : 0
-          lineupTitle.style.left = `${(rowsLeft - labelsW + toX(lineup.maxX)) / 2 / scale}px`
+          // Centred over the rows.
+          lineupTitle.style.left = `${(rowsLeft + toX(lineup.maxX)) / 2 / scale}px`
           lineupTitle.style.top = `${(toY(lineup.top) - LINEUP_TITLE_GAP - stickyTopNow) / scale}px`
         }
       }
@@ -3270,9 +3297,13 @@ function pillStyle(temp) {
 function LineupLabels({ lineup }) {
   return (
     <div className="lineup-labels" aria-hidden="true">
-      <p className="lineup-title">
-        {lineup.rows[0].data[0].year}–{lineup.rows[0].last.year} under each of the IPCC’s five scenarios
-      </p>
+      {/* The title, with the colour scale under it (as in the final view). */}
+      <div className="lineup-title">
+        <p>
+          {lineup.rows[0].data[0].year}–{lineup.rows[0].last.year} under each of the IPCC’s five scenarios
+        </p>
+        <LineupLegend />
+      </div>
       {lineup.rows.map((row) => (
         <div key={row.id} className="lineup-label">
           <span className="lineup-label-name">{row.name}</span>

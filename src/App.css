@@ -1223,6 +1223,15 @@ body.is-story-off .cascade .end-label {
   font-weight: 600;
   color: var(--ink);
 }
+.lineup-title p {
+  margin: 0;
+}
+/* The colour scale, under the title and as wide as it. */
+.lineup-legend {
+  margin-top: 14px;
+  font-weight: 400;
+  white-space: normal;
+}
 .lineup-label {
   position: absolute;
   display: grid;
@@ -1248,7 +1257,7 @@ body.is-story-off .cascade .end-label {
   top: calc(100% - 3px);
   height: 20px;
   /* (A filled bar, not a border, which would round to whole px.) */
-  width: calc(1.5px / var(--page-zoom, 1));
+  width: calc(1px / var(--page-zoom, 1));
   background: var(--ink-strong);
   transform: translateX(-50%);
 }
@@ -1273,7 +1282,7 @@ body.is-story-off .cascade .end-label {
   bottom: calc(100% - 3px);
   height: 20px;
   /* (A filled bar, not a border, which would round to whole px.) */
-  width: calc(1.5px / var(--page-zoom, 1));
+  width: calc(1px / var(--page-zoom, 1));
   background: var(--ink-strong);
   transform: translateX(-50%);
 }

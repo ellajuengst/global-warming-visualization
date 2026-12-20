@@ -102,7 +102,7 @@ export default function App() {
     <main className="page" style={{ zoom: scale }}>
       <header className="header" style={{ height: headerHeight }}>
         <h1 className="title">
-          1,000 years + one sudden <span className="title-turn">turn</span>.
+          One sudden <span className="title-turn">turn</span>.
         </h1>
         <p className="subtitle">
           Analyzing a millennium of global surface temperature and CO2 level change.

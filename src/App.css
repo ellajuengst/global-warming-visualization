@@ -417,7 +417,7 @@ body.is-story-off .cascade .intro-reference-label,
 body.is-story-off .cascade .zero-note,
 body.is-story-off .cascade .period-note,
 body.is-story-off .cascade .reference-average,
-body.is-story-off .cascade .row-label,
+body.is-story-off .cascade .reference-highlight[data-reveal-index],
 body.is-story-off .cascade .end-label {
   display: none;
 }

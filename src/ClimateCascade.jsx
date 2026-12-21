@@ -2147,6 +2147,8 @@ function useScrollTimeline({
         playNotes(lifted, { reverse: true })
       }
       lastNewest = newest
+      // Year labels appear once their slat has flipped in, as in the story.
+      for (const [el, i] of revealed) el.classList.toggle('is-reached', applied[i] >= NOTE_AT)
       drawKey(newest, newest >= measured)
       // (It leaves once the timeline's scrolled on past its end.)
       panel.classList.toggle('is-visible', scrollY > 0 && scrollY < span + FREE_KEY_HIDE * H)

@@ -1914,9 +1914,12 @@ function useScrollTimeline({
       overviewLabels.replaceChildren(
         ...ov.wide.rows.map((row, k) => {
           const text = document.createElementNS(NS, 'text')
-          const year = data[row.first].year
+          // The century, level with its own tile: a wider bend before a row
+          // holds more years, so the row can start a little after it (2007).
+          const year = Math.floor(data[row.first].year / 100) * 100
+          const at = row.first - (data[row.first].year - year)
           text.setAttribute('x', row.goingRight ? ov.minX - gap : ov.maxX + gap)
-          text.setAttribute('y', rowYOf({ ...ov.wide, firstRowY: fitted.firstRowY }, k))
+          text.setAttribute('y', at === row.first ? rowYOf({ ...ov.wide, firstRowY: fitted.firstRowY }, k) : fitted.poses[at].y)
           text.setAttribute('text-anchor', row.goingRight ? 'end' : 'start')
           text.setAttribute('dominant-baseline', 'central')
           text.setAttribute('font-size', fontSize)

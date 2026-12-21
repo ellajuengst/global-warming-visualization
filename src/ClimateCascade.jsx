@@ -203,7 +203,7 @@ const END_LIFT = 0.22
 // Extra end captions about the newest year, after its temperature.
 const LATEST_NOTES = {
   2026: [
-    'In November 2026, a record El Niño made it the first month in history that was **+2 °C** above the pre-industrial average.',
+    'In November 2026, boosted by a record El Niño, the world had its first month on record **+2 °C** above the pre-industrial average.',
   ],
 }
 // The projections' frame: room kept above it and below it (for the end
@@ -1322,13 +1322,7 @@ function buildHolds(data, layout, zeroIndex) {
           below: true, // little room beside it: below the row instead
           lines: [
             'In 1988, NASA scientist James Hansen tells the US Congress he is highly confident that **global warming has begun**.',
-          ],
-        },
-        {
-          year: 1989,
-          below: true,
-          lines: [
-            'In 1989, the UN’s new Intergovernmental Panel on Climate Change (IPCC) was established to assess the science of climate change.',
+            'The UN’s new Intergovernmental Panel on Climate Change (IPCC) was established to assess the science of climate change.',
             'This is when the world began to understand the wide range of consequences of global warming: melting ice, rising sea levels, severe temperatures, natural disasters...',
           ],
         },

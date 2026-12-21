@@ -92,7 +92,6 @@ The EEA's methodology text says "1981–2010" in one place, but the data matches
 - **The CO₂ baseline comes from ice cores**, since direct measurements began in 1958. Like temperature, 1850–1900 is a reference point, not a "normal".
 - **The newest CO₂ values may be revised** slightly by NOAA.
 - **The chart alone does not prove cause.** It shows CO₂ and temperature rising together; the evidence that CO₂ causes warming comes from physics and other research (see the IPCC report).
-- **2026 is left out** because the year was incomplete.
 
 ## Checks done
 

@@ -1688,6 +1688,7 @@ function useScrollTimeline({
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const applied = new Array(count).fill(-1)
     let frame = 0
+    let lastLiveAt = 0 // the last scroll, or frame of the page moving by itself
     // The first year is in place from the start; the rest follow the scroll.
     const introCount = Math.min(count, 1)
 
@@ -2869,7 +2870,10 @@ function useScrollTimeline({
       lastScrollY = scrollY
 
       // Keep drawing while the intro move is under way.
-      if (introMove !== target && !probing) frame = requestAnimationFrame(update)
+      if (introMove !== target && !probing) {
+        lastLiveAt = performance.now()
+        frame = requestAnimationFrame(update)
+      }
     }
 
     // Scroll the page by itself in two parts: a quick zoom out (`from` to
@@ -2958,7 +2962,9 @@ function useScrollTimeline({
     // at once if a key is pressed before it's done.
     let scan = null // { y, prev, found, max } while under way
     const BEAT_STEP = 24 // px of scroll between looks
-    const BEAT_MIN_GAP = 0.3 // window heights: beats closer than this are one
+    const BEAT_MIN_GAP = 0.3
+// The scan waits for the page to have been still this long.
+const SCAN_STILL_MS = 600 // window heights: beats closer than this are one
     const scanBeats = (budgetMs) => {
       if (beats) return
       const t0 = performance.now()
@@ -3024,8 +3030,9 @@ function useScrollTimeline({
       clearTimeout(scanTimer)
       scanTimer = setTimeout(() => {
         if (storyOffRef.current || beats) return
-        // (Not while the page is moving: it waits for a still moment.)
-        if (skipping || gliding) return scanLater(400)
+        // (Not while the page is moving, by your scrolling or by itself, as
+        // the title's slide away: each slice would stall a frame of it.)
+        if (skipping || gliding || performance.now() - lastLiveAt < SCAN_STILL_MS) return scanLater(200)
         scanBeats(12)
         if (!beats) scanLater()
       }, delay)
@@ -3132,6 +3139,7 @@ function useScrollTimeline({
     }
 
     const schedule = () => {
+      lastLiveAt = performance.now()
       if (!frame) frame = requestAnimationFrame(update)
     }
 

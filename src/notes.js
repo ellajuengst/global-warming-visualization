@@ -1,20 +1,22 @@
 // Each year plays a soft, marimba-like note as its slat lands. Warmer years
-// play higher notes, on a major pentatonic scale so any mix of notes sounds
-// pleasant together. Generated with the Web Audio API (no audio files).
+// play higher notes, on a harmonic minor scale for small, melodic steps and a dark, tense mood. Notes
+// ring briefly and few overlap, so neighbouring half steps (D–E♭, G–A♭, B–C) don't
+// clash. Generated with the Web Audio API (no audio files).
 
-// C major pentatonic (C D E G A) from C4 up to C7: 16 notes.
-const SCALE_STEPS = [0, 2, 4, 7, 9]
+// C harmonic minor (C D E♭ F G A♭ B) from C4 up to C7: 22 notes.
+const SCALE_STEPS = [0, 2, 3, 5, 7, 8, 11]
 const LOWEST_MIDI = 60 // C4
-const NOTE_COUNT = 16
+const NOTE_COUNT = 22
 const SCALE = Array.from({ length: NOTE_COUNT }, (_, i) => {
-  const midi = LOWEST_MIDI + 12 * Math.floor(i / 5) + SCALE_STEPS[i % 5]
+  const midi =
+    LOWEST_MIDI + 12 * Math.floor(i / SCALE_STEPS.length) + SCALE_STEPS[i % SCALE_STEPS.length]
   return 440 * 2 ** ((midi - 69) / 12)
 })
 
 const VOLUME = 0.5
-const MAX_NOTES_PER_BATCH = 6 // fast scrolling becomes a ripple, not a wall
+const MAX_NOTES_PER_BATCH = 4 // fast scrolling becomes a ripple, not a wall
 const BATCH_SPREAD_S = 0.06 // notes in one batch are spread over this time
-const MAX_VOICES = 20 // notes allowed to ring at once
+const MAX_VOICES = 10 // notes allowed to ring at once
 
 let context = null
 let output = null
@@ -51,7 +53,7 @@ export function setSoundEnabled(on) {
 
 function playNote(frequency, when, loudness) {
   // Low notes ring longer and are a little louder, like a real marimba.
-  const ring = 0.7 * (261.6 / frequency) ** 0.4
+  const ring = 0.4 * (261.6 / frequency) ** 0.4
   const level = loudness * 0.35 * (261.6 / frequency) ** 0.25
 
   const tone = context.createOscillator()

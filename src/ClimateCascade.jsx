@@ -817,7 +817,7 @@ function introLines(data) {
     </>,
     'Here is a tile that matches the pre-industrial average temperature (0 °C difference), for comparison.',
     `The height of the tile represents its CO₂ level, compared to the pre-industrial average. In ${d.year} CE, CO₂ was ${(CO2_BASELINE_PPM + d.co2Change).toFixed(1)} ppm, ${Math.abs(d.co2Change).toFixed(1)} ppm ${d.co2Change < 0 ? 'below' : 'above'} that average.`,
-    `Here is a tile whose height matches the pre-industrial average (${CO2_BASELINE_PPM.toFixed(1)} ppm).`,
+    `This tile’s height matches the pre-industrial average (${CO2_BASELINE_PPM.toFixed(1)} ppm).`,
     'Let’s have a look at how these values change over the next millennium...',
   ]
 }
